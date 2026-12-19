@@ -172,7 +172,14 @@ def main():
     newest = 0
     jobs = [(k, v, "USGS", fetch_usgs) for k, v in USGS.items()] + \
            [(k, v, "INTERMAGNET", fetch_gin) for k, v in INTERMAGNET.items()]
+    # Circuit breaker: when a provider times out twice in a run, it is down; skip its other
+    # stations instead of waiting 40 s for each (12 timeouts ran past the job's time limit).
+    timeouts = {}
     for iaga, (name, lat, lng), src, fn in jobs:
+        if timeouts.get(src, 0) >= 2:
+            res["errors"].append(f"{iaga}: skipped, {src} not responding")
+            print(f"{iaga} ({src}): skipped, provider not responding this run")
+            continue
         try:
             raw = fn(iaga, start, now)
             pts = [p for p in raw if p[0] >= start.timestamp()]
@@ -193,6 +200,8 @@ def main():
             })
             print(f"{iaga} ({src}): {len(series)} pts, peak {max(recent):.1f} nT/min, lag {lag} min")
         except Exception as e:  # noqa: BLE001
+            if "timed out" in str(e).lower():
+                timeouts[src] = timeouts.get(src, 0) + 1
             res["errors"].append(f"{iaga}: {e}")
             print(f"{iaga} ({src}): failed: {str(e)[:200]}")
 
