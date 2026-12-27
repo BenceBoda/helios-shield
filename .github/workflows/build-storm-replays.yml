@@ -1,8 +1,8 @@
 name: Build storm replay data
 on:
-  # Daily retry: SuperMAG outages are skipped safely (fewer stations never overwrite existing data)
-  schedule:
-    - cron: '17 3 * * *'
+  # Manual only. The replays are historical and already built; a daily rebuild held the shared
+  # data-commit queue for 40 minutes whenever SuperMAG was down, and the live refreshes queued
+  # behind it were cancelled.
   workflow_dispatch:
 
 concurrency:
